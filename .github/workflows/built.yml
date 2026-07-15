@@ -1,0 +1,51 @@
+name: Build Desktop and Mobile Apps
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: 'windows-latest'
+          - platform: 'macos-latest'
+          - platform: 'ubuntu-22.04'
+
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Linux dependencies (Ubuntu only)
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+
+      # This creates a tiny package.json if you don't have one, preventing errors
+      - name: Create package.json if missing
+        shell: bash
+        run: |
+          if [ ! -f package.json ]; then
+            echo '{"name": "mfq-allrounder", "version": "0.1.0", "private": true}' > package.json
+          fi
+
+      - name: Build Apps Automatically
+        uses: tauri-apps/tauri-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          distPath: './' # Tells Tauri to find your index.html in the main folder
+          bundleIdentifier: 'com.mfq.allrounder'
